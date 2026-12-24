@@ -11,3 +11,106 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   
+  createdAt    DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  isDeleted Boolean @default(false)
+
+  business Business?
+
+  @@map("users")
+}
+
+model Business {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @unique @map("owner_id") @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt
+  isDeleted Boolean @default(false)
+
+  owner        User           @relation(fields: [ownerId], references: [id])
+  workingHours WorkingHours[]
+  services     Service[]
+  customers    Customer[]
+  bookings     Booking[]
+
+  @@map("businesses")
+}
+
+enum WeekDay {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+model WorkingHours {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  weekday    WeekDay
+  startTime  DateTime 
+  endTime    DateTime
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@map("working_hours")
+}
+
+model Service {
+  id              String  @id @default(uuid()) @db.Uuid
+  businessId      String  @map("business_id") @db.Uuid
+  name            String
+  durationMinutes Int     @map("duration_minutes")
+  isActive        Boolean @map("is_active")
+
+  business Business  @relation(fields: [businessId], references: [id])
+  bookings Booking[]
+
+  @@map("services")
+}
+
+model Customer {
+  id         String @id @default(uuid()) @db.Uuid
+  businessId String @map("business_id") @db.Uuid
+  name       String
+  email      String
+
+  business Business  @relation(fields: [businessId], references: [id])
+  bookings Booking[]
+
+  @@map("customers")
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.Uuid
+  businessId      String        @map("business_id") @db.Uuid
+  serviceId       String        @map("service_id") @db.Uuid
+  customerId      String        @map("customer_id") @db.Uuid
+  startTime       DateTime      @map("start_time") @db.Timestamptz(6)
+  endTime         DateTime      @map("end_time") @db.Timestamptz(6)
+  status          BookingStatus @default(PENDING)
+  manageTokenHash String        @unique @map("manage_token_hash")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id])
+  service  Service  @relation(fields: [serviceId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@map("bookings")
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
